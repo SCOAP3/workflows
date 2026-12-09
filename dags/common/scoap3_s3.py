@@ -10,7 +10,11 @@ from common.s3_service import S3Service
 logger = logging.getLogger("airflow.task")
 
 FILE_EXTENSIONS = {"pdf": ".pdf", "xml": ".xml", "pdfa": ".pdf"}
-CONTENT_TYPES = {"pdf": "application/pdf", "pdfa": "application/pdf", "xml": "application/xml"}
+CONTENT_TYPES = {
+    "pdf": "application/pdf",
+    "pdfa": "application/pdf",
+    "xml": "application/xml",
+}
 
 
 def update_filename_extension(filename, type):
@@ -169,7 +173,7 @@ class Scoap3Repository(IRepository):
                 Body=response.content,
                 Bucket=self.bucket,
                 Key=destination_key,
-                ContentType=content_type,  
+                ContentType=content_type,
                 Metadata={
                     "source_url": url,
                 },

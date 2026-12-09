@@ -69,6 +69,7 @@ def add_data_availability(parsed_json, parsed_xml):
     parsed_json["data_availability"] = parsed_xml.get("data_availability")
     return parsed_json
 
+
 def populate_files_aps(parsed_file):
     if "dois" not in parsed_file:
         return parsed_file
@@ -85,6 +86,7 @@ def populate_files_aps(parsed_file):
     parsed_file["files"] = downloaded_files
     logger.info("Files populated: %s", parsed_file["files"])
     return parsed_file
+
 
 @dag(
     on_failure_callback=FailedDagNotifier(),
@@ -119,7 +121,6 @@ def aps_process_file():
     @task()
     def populate_files(parsed_file):
         return populate_files_aps(parsed_file)
-
 
     @task()
     def parse_xml(parsed_file):

@@ -3,10 +3,8 @@ import uuid
 from urllib.parse import urlparse
 
 import pytest
+from aps.aps_process_file import populate_files_aps
 from common.scoap3_s3 import Scoap3Repository
-from aps.aps_process_file import (
-    populate_files_aps
-)
 
 # PDF_URL = "http://harvest.aps.org/v2/journals/articles/10.1000/test.pdf"
 # XML_URL = "http://harvest.aps.org/v2/journals/articles/10.1000/test.xml"
@@ -38,7 +36,7 @@ def scoap3_repo(monkeypatch, prefix):
 def test_download_files_uploads_pdf_and_xml_with_correct_content_type(
     scoap3_repo, prefix
 ):
-    json = { "dois": [{"value":"10.1103/cwp5-7c96"}]}
+    json = {"dois": [{"value": "10.1103/cwp5-7c96"}]}
     data = populate_files_aps(json)
     uploaded_files = data.get("files", {})
 
