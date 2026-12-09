@@ -217,6 +217,27 @@ def test_create_or_update_article_with_error():
         create_or_update_article({})
 
 
+def test_create_or_update_article_logs_summary_not_payload(requests_mock, caplog):
+    url = "https://backend.test/api/article-workflow-import/"
+    requests_mock.post(url, json={"id": 1})
+    data = {
+        "dois": [{"value": "10.1016/j.physletb.2026.141165"}],
+        "authors": [{"surname": "X" * 50_000}],
+    }
+
+    with (
+        mock.patch.dict(os.environ, {"BACKEND_URL": url}),
+        caplog.at_level("INFO", logger="airflow.task"),
+    ):
+        create_or_update_article(data)
+
+    sent = [r.getMessage() for r in caplog.records if "Sending" in r.getMessage()]
+    assert len(sent) == 1
+    assert "10.1016/j.physletb.2026.141165" in sent[0]
+    assert "1 authors" in sent[0]
+    assert "X" * 100 not in sent[0]
+
+
 def test_remove_xml_namespaces(shared_datadir):
     with (
         open(shared_datadir / "xml_with_namespaces.xml") as file1,

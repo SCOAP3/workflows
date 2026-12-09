@@ -165,7 +165,9 @@ class ElsevierParser(IParser):
                 article=author, path="e-address", field_name="email", dois=self.dois
             )
             ref_ids = [cross.get("refid") for cross in author.findall("cross-ref")]
-            affiliations = self._get_affiliations(ref_ids, author_group)
+            affiliations = self._get_affiliations(
+                ref_ids, author_group, author_name=f"{given_names} {surname}"
+            )
 
             auth_dict = {}
             if surname:
@@ -184,15 +186,32 @@ class ElsevierParser(IParser):
             logger.error("No authors found for article. Article: %s", self.dois)
         return authors
 
-    def _get_affiliations(self, ref_ids, author):
+    def _get_affiliations(self, ref_ids, author_group, author_name=""):
         affiliations = []
         for ref_id in ref_ids:
             self._get_affiliation(
-                article=author, ref_id=ref_id, affiliations=affiliations
+                article=author_group, ref_id=ref_id, affiliations=affiliations
             )
-        if not affiliations:
-            for affiliation in author.findall("affiliation"):
-                self._get_affiliation(article=affiliation, affiliations=affiliations)
+        if affiliations:
+            return affiliations
+
+        # Per-institution author groups list their one affiliation without
+        # cross-refs, so it belongs to every author in the group. With more
+        # than one we can't tell which applies, and attaching all of them
+        # credits the author to every institution in the collaboration.
+        group_affiliations = author_group.findall("affiliation")
+        if len(group_affiliations) != 1:
+            if group_affiliations:
+                logger.warning(
+                    "Could not resolve affiliations for author %s (refs: %s) "
+                    "among %d group affiliations. DOIs: %s",
+                    author_name,
+                    ref_ids,
+                    len(group_affiliations),
+                    self.dois,
+                )
+            return affiliations
+        self._get_affiliation(article=group_affiliations[0], affiliations=affiliations)
         return affiliations
 
     def _get_affiliation(self, article, ref_id="", affiliations=None):

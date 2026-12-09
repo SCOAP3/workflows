@@ -12656,3 +12656,58 @@ def test_no_data_availability_statement(shared_datadir, parser):
 
     assert "data_availability" in parsed_article
     assert parsed_article["data_availability"] == expected_result["data_availability"]
+
+
+COLLABORATION_WITH_UNRESOLVED_REFS = b"""<?xml version="1.0" encoding="UTF-8"?>
+<article docsubtype="fla">
+  <head>
+    <author-group>
+      <collaboration>
+        <text>The CMS Collaboration</text>
+        <author-group>
+          <author><given-name>A.</given-name><surname>Resolved</surname>
+            <cross-ref refid="aff1"/></author>
+          <author><given-name>B.</given-name><surname>Unparseable</surname>
+            <cross-ref refid="aff4"/></author>
+          <author><given-name>C.</given-name><surname>Missing</surname>
+            <cross-ref refid="aff99"/></author>
+          <author><given-name>D.</given-name><surname>NoRefs</surname></author>
+          <affiliation id="aff1"><textfn>Inst One, Vienna, Austria</textfn></affiliation>
+          <affiliation id="aff2"><textfn>Inst Two, Brussel, Belgium</textfn></affiliation>
+          <affiliation id="aff3"><textfn>Inst Three, Geneva, Switzerland</textfn></affiliation>
+          <affiliation id="aff4"><affiliation><organization>Inst Four</organization></affiliation></affiliation>
+        </author-group>
+      </collaboration>
+    </author-group>
+  </head>
+</article>
+"""
+
+
+def _authors_by_surname(parser, xml_bytes):
+    article = parse_without_names_spaces(BytesIO(xml_bytes))
+    return {a["surname"]: a for a in parser._get_authors(article)}
+
+
+def test_unresolved_affiliation_refs_do_not_inherit_whole_group(parser):
+    authors = _authors_by_surname(parser, COLLABORATION_WITH_UNRESOLVED_REFS)
+
+    assert [a["value"] for a in authors["Resolved"]["affiliations"]] == [
+        "Inst One, Vienna, Austria"
+    ]
+    for surname in ("Unparseable", "Missing", "NoRefs"):
+        assert "affiliations" not in authors[surname], surname
+
+
+def test_single_affiliation_group_still_applies_to_authors_without_refs(parser):
+    xml = b"""<article><head><author-group>
+        <author><given-name>A.</given-name><surname>Solo</surname>
+          <cross-ref refid="fn1"/></author>
+        <affiliation id="aff1"><textfn>Only Inst, Rome, Italy</textfn></affiliation>
+      </author-group></head></article>"""
+
+    authors = _authors_by_surname(parser, xml)
+
+    assert [a["value"] for a in authors["Solo"]["affiliations"]] == [
+        "Only Inst, Rome, Italy"
+    ]

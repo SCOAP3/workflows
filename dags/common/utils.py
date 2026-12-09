@@ -300,7 +300,16 @@ def parse_element_text(item):
     max_tries=5,
 )
 def create_or_update_article(data):
-    logger.info("Sending data to the backend. Data: %s", data)
+    body = json.dumps(data)
+    authors = data.get("authors") or []
+    logger.info(
+        "Sending data to the backend. DOIs: %s, %d authors, "
+        "%d author affiliations, %d bytes",
+        [doi.get("value") for doi in data.get("dois") or []],
+        len(authors),
+        sum(len(author.get("affiliations") or []) for author in authors),
+        len(body),
+    )
     backend_url = os.getenv(
         "BACKEND_URL", "http://localhost:8000/api/article-workflow-import/"
     )
@@ -308,7 +317,7 @@ def create_or_update_article(data):
     headers = {"Content-Type": "application/json", "Authorization": f"Token {token}"}
     response = requests.post(
         f"{backend_url}",
-        data=json.dumps(data),
+        data=body,
         headers=headers,
     )
     try:
