@@ -131,7 +131,7 @@ services:
     restart: always
 
   s3:
-    image: minio/minio
+    image: registry.cern.ch/cern-sis/base-images/minio:latest
     expose:
       - 9000
       - 9001
@@ -142,13 +142,20 @@ services:
       - MINIO_ROOT_USER=airflow
       - MINIO_ROOT_PASSWORD=Airflow01
     command: server /data --console-address ":9001"
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://localhost:9000/minio/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
 
   create_buckets:
-    image: minio/mc
+    image: registry.cern.ch/cern-sis/base-images/mc:latest
     depends_on:
-      - s3
+      s3:
+        condition: service_healthy
     entrypoint: >
-      /bin/sh -c " sleep 10; /usr/bin/mc alias set airflow http://s3:9000 airflow Airflow01; /usr/bin/mc mb airflow/scoap3; /usr/bin/mc mb airflow/springer; /usr/bin/mc mb airflow/aps; /usr/bin/mc mb airflow/hindawi; /usr/bin/mc mb airflow/iop; /usr/bin/mc mb airflow/elsevier; /usr/bin/mc mb airflow/oup; /usr/bin/mc mb airflow/jagiellonian; /usr/bin/mc anonymous set download airflow/scoap3; /usr/bin/mc anonymous set download airflow/springer; /usr/bin/mc anonymous set download airflow/aps; /usr/bin/mc anonymous set download airflow/hindawi; /usr/bin/mc anonymous set download airflow/iop; /usr/bin/mc anonymous set download airflow/elsevier; /usr/bin/mc anonymous set download airflow/oup; /usr/bin/mc anonymous set download airflow/jagiellonian; exit 0; "
+      /bin/sh -c " /usr/bin/mc alias set airflow http://s3:9000 airflow Airflow01; for bucket in scoap3 springer aps hindawi iop elsevier oup jagiellonian; do /usr/bin/mc mb --ignore-existing airflow/$$bucket; /usr/bin/mc anonymous set download airflow/$$bucket; done; exit 0; "
 
   airflow-apiserver:
     <<: *airflow-common
